@@ -2,7 +2,7 @@
 # ISO and runs it: a 32-bit x86 C compiler, GRUB's BIOS image builder, and
 # QEMU. Everything stays in this container; nothing is installed on the host.
 
-FROM --platform=linux/amd64 debian:trixie-slim
+FROM --platform=linux/amd64 debian:13.7-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         gcc \
