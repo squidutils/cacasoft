@@ -1,0 +1,86 @@
+# Docker Compose wrapper for the whole cacalang pipeline, so nothing but
+# Docker is needed on the host:
+#
+#   caca  - the cacalang compiler CLI (.NET SDK container), any target
+#   iso   - turns a --target c-freestanding .c file into a bootable GRUB ISO
+#   boot  - builds that ISO and boots it headless in QEMU, serial on stdio
+#   test  - builds and tests CacaVM and cacalang the way CI does
+#
+# The source tree is bind-mounted read-only; everything produced lands in
+# ./out (git-ignored), mounted at /out (caca, test) or /work/out (iso, boot).
+# See "Docker" in README.md for the exact commands.
+
+name: cacasoft
+
+x-dotnet: &dotnet
+  image: mcr.microsoft.com/dotnet/sdk:10.0.404
+  environment:
+    DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    DOTNET_NOLOGO: "1"
+    DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
+  volumes:
+    - ./:/src:ro
+    - ./out:/out
+    - nuget:/root/.nuget/packages
+
+x-boot: &boot
+  build:
+    context: cacalang/boot
+    platforms: [linux/amd64]
+  image: cacasoft-boot:local
+  platform: linux/amd64
+  volumes:
+    - ./out:/work/out
+
+services:
+  caca:
+    <<: *dotnet
+    profiles: [build]
+    working_dir: /src/cacalang
+    # bin/obj go to /out/dotnet rather than the read-only source tree.
+    entrypoint: ["dotnet", "run", "--project", "src/Caca.Cli", "--artifacts-path", "/out/dotnet", "--"]
+    command: ["--help"]
+
+  iso:
+    <<: *boot
+    profiles: [build]
+    # Arg: a .c file under ./out. Writes ./out/os.iso.
+    entrypoint:
+      - sh
+      - -c
+      - 'test -f "/work/out/$$1" || { echo "usage: docker compose run --rm iso <file.c in ./out>" >&2; exit 64; }; cp "/work/out/$$1" /work/program.c && exec /boot-glue/build-iso.sh'
+      - iso
+    command: ["program.c"]
+
+  boot:
+    <<: *boot
+    profiles: [run]
+    stdin_open: true
+    # Arg: a .c file under ./out. Exit status 1 = normal end, 3 = runtime error.
+    entrypoint:
+      - sh
+      - -c
+      - 'test -f "/work/out/$$1" || { echo "usage: docker compose run --rm -T boot <file.c in ./out>" >&2; exit 64; }; cp "/work/out/$$1" /work/program.c && exec /boot-glue/build-and-run.sh'
+      - boot
+    command: ["program.c"]
+
+  test:
+    <<: *dotnet
+    profiles: [test]
+    # The tests locate fixtures and the CacaVM CLI by walking up from their
+    # own bin directory, so they run against a container-local copy of the
+    # tree (minus bin/obj/.git) instead of redirecting output to /out.
+    entrypoint:
+      - bash
+      - -ec
+      - |
+        rm -rf /build && mkdir /build
+        tar -C /src --exclude=./.git --exclude=bin --exclude=obj --exclude=./out -cf - . | tar -C /build -xf -
+        cd /build
+        dotnet build CacaVM/ci.slnf --configuration Release
+        dotnet test CacaVM/source/Caca.VM.Tests/Caca.VM.Tests.csproj --no-build --configuration Release
+        dotnet build cacalang/ci.slnf --configuration Release
+        dotnet test cacalang/ci.slnf --no-build --configuration Release
+
+volumes:
+  nuget:

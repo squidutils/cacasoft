@@ -71,6 +71,50 @@ dotnet test CacaVM/source/Caca.VM.Tests/Caca.VM.Tests.csproj
 dotnet test cacalang/tests/Caca.Tests/Caca.Tests.csproj
 ```
 
+## Docker
+
+`compose.yaml` runs the compiler, the tests and the boot toolchain
+([docs/Cacalang-Boot.md](docs/Cacalang-Boot.md)) in containers, so the host
+needs nothing but Docker. The source is mounted read-only; everything
+produced lands in `out/` (git-ignored), which the containers see as `/out`.
+
+Compile a sample to freestanding C, then boot it headless in QEMU (serial
+port on stdio; the sleep gives GRUB and the kernel time to settle before
+input arrives, see the known limitation in the boot doc):
+
+```sh
+docker compose run --rm caca build samples/primes.caca --target c-freestanding -o /out/primes.c
+(sleep 10; echo 30) | docker compose run --rm -T boot primes.c
+```
+
+Run `boot` without `-T` to type into the program yourself (QEMU's
+`Ctrl-A X` quits). Its exit status is the debug-exit device's: 1 after a
+normal end, 3 after a runtime error.
+
+Build a bootable ISO instead, written to `out/os.iso`:
+
+```sh
+docker compose run --rm iso primes.c
+```
+
+`caca` takes any CLI arguments (paths are relative to `cacalang/`; write
+output under `/out`), e.g. `docker compose run --rm caca build
+samples/fizzbuzz.caca --target cacavm -o /out/fizzbuzz.cil`.
+
+Build and run both test suites in Release, as CI does (the C-backend tests
+skip, as the SDK image has no C compiler):
+
+```sh
+docker compose run --rm test
+```
+
+Clean up:
+
+```sh
+docker compose --profile '*' down --rmi local --volumes
+rm -rf out
+```
+
 ## Documentation
 
 Full reference documentation — the CIL specification, the standard library,
