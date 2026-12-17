@@ -69,12 +69,14 @@ struct CacaStudioMacApp: App {
 private extension Scene {
     /// For the Debugger and Console windows: never restored from the last
     /// session and never shown at launch — only ever opened on demand via
-    /// openWindow(id:). Without this, quitting with one of them open (and
-    /// the editor closed) relaunches into that window ALONE: a Debugger
-    /// with no session and no editor window anywhere, and — because
-    /// `.commands` replaces `.newItem`, taking "New Window" with it — no
-    /// menu item to get the editor back. Both modifiers are macOS 15+;
-    /// macOS 14 keeps the old behaviour.
+    /// openWindow(id:). A precaution, not a confirmed fix: the app was once
+    /// seen launching into the Debugger ALONE (no session, no editor
+    /// window, and — because `.commands` replaces `.newItem`, taking "New
+    /// Window" with it — no menu item to get the editor back), but that
+    /// could not be reproduced on the build without these modifiers by
+    /// quitting, SIGTERM or SIGKILL with only the Debugger open, so window
+    /// restoration is a suspected cause only. Both modifiers are macOS 15+;
+    /// macOS 14 is unchanged.
     func auxiliaryWindow() -> some Scene {
         if #available(macOS 15.0, *) {
             return self.restorationBehavior(.disabled).defaultLaunchBehavior(.suppressed)
