@@ -55,11 +55,31 @@ struct CacaStudioMacApp: App {
                 .environmentObject(appState)
         }
         .commandsRemoved()
+        .auxiliaryWindow()
 
         Window("Caca Studio – Console", id: "console") {
             ConsoleWindowView()
                 .environmentObject(appState)
         }
         .commandsRemoved()
+        .auxiliaryWindow()
+    }
+}
+
+private extension Scene {
+    /// For the Debugger and Console windows: never restored from the last
+    /// session and never shown at launch — only ever opened on demand via
+    /// openWindow(id:). Without this, quitting with one of them open (and
+    /// the editor closed) relaunches into that window ALONE: a Debugger
+    /// with no session and no editor window anywhere, and — because
+    /// `.commands` replaces `.newItem`, taking "New Window" with it — no
+    /// menu item to get the editor back. Both modifiers are macOS 15+;
+    /// macOS 14 keeps the old behaviour.
+    func auxiliaryWindow() -> some Scene {
+        if #available(macOS 15.0, *) {
+            return self.restorationBehavior(.disabled).defaultLaunchBehavior(.suppressed)
+        } else {
+            return self
+        }
     }
 }
