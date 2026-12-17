@@ -75,8 +75,8 @@ dotnet test cacalang/tests/Caca.Tests/Caca.Tests.csproj
 
 The quickest way to try it is the prebuilt app on the
 [Releases](https://github.com/squidutils/cacasoft/releases) page (macOS 14+,
-Apple Silicon). To build it yourself you need only Swift 5.10+ (Xcode 15.3+
-or the Command Line Tools):
+Apple Silicon). To build it yourself you need Swift 5.10+ (Xcode 15.3+ or
+the Command Line Tools), plus the .NET 10 SDK for cacalang support:
 
 ```sh
 cd cacaswift
@@ -85,8 +85,7 @@ open "build/Caca Studio.app"
 ```
 
 [docs/CacaSwift.md](docs/CacaSwift.md) has the full instructions, including
-the one-off Gatekeeper step for a downloaded copy and how to enable cacalang
-support.
+the one-off Gatekeeper step for a downloaded copy.
 
 ## Docker
 

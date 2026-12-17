@@ -13,36 +13,26 @@ Silicon Mac (on an Intel Mac, build from source as below).
 
 1. Download the zip and unzip it (double-click it in Finder).
 2. Move `Caca Studio.app` wherever you like, `/Applications` included.
-3. The app is ad-hoc signed, not notarized, so Gatekeeper blocks the first
-   launch of a downloaded copy. Clear the quarantine flag once:
+3. The app is ad-hoc signed, not notarized, so macOS refuses the first
+   launch of a downloaded copy with "Apple could not verify ... is free of
+   malware". Clear the quarantine flag once, recursively:
 
    ```sh
    xattr -dr com.apple.quarantine "/Applications/Caca Studio.app"
    ```
 
-   Or, without a terminal: try to open it, dismiss the warning, then go to
-   System Settings > Privacy & Security and click **Open Anyway**.
-4. Open it and pick an entry under **Examples > CIL** in the toolbar, then
+   Use this command, not System Settings > Privacy & Security > **Open
+   Anyway**: the bundled cacalang compiler is a separate executable inside
+   the app, and while it is still quarantined macOS blocks it with the same
+   warning the first time a `.caca` program is compiled.
+4. Open it and pick an entry under **Examples** in the toolbar, then
    **Compile & Run** or **Debug**.
 
-A prebuilt app is a complete CIL IDE: editor, assembler, VM, debugger and
-decompiler are all in the one binary. What it does not carry is cacalang:
-
-- **Examples > cacalang** reports "cacalang samples not found". The app
-  finds `cacalang/samples` relative to the checkout it was built in, which
-  does not exist on another machine.
-- Opening a `.caca` file needs cacalang's CLI. With the
-  [.NET 10 SDK](https://dotnet.microsoft.com/download) and a checkout of
-  this repo, build it and point the app at it:
-
-  ```sh
-  dotnet build cacalang/src/Caca.Cli
-  CACALANG_CLI="$PWD/cacalang/src/Caca.Cli/bin/Debug/net10.0/caca.dll" \
-    "/Applications/Caca Studio.app/Contents/MacOS/CacaStudioMac"
-  ```
-
-For cacalang without any of that, build the app from source: a build made
-inside a checkout finds both the samples and the CLI by itself.
+A prebuilt app is self-contained: the CIL editor, assembler, VM, debugger
+and decompiler are in the main binary, and cacalang support travels in the
+bundle as `Contents/Resources/cacalang-samples` (the programs behind
+**Examples > cacalang**) and `Contents/Resources/cacalang-cli` (a
+self-contained build of the compiler, so no .NET install is needed).
 
 ## Build from source
 
@@ -51,8 +41,10 @@ Requirements:
 - macOS 14 or later.
 - Swift 5.10 or later: Xcode 15.3+, or just the Command Line Tools
   (`xcode-select --install`). Check with `swift --version`.
-- Optional, for cacalang (`.caca`) support: the .NET 10 SDK, and
-  `dotnet build cacalang/src/Caca.Cli` run once from the repo root.
+- For cacalang (`.caca`) support: the .NET 10 SDK on `PATH`.
+  `package-app.sh` uses it to bundle the compiler; without it the script
+  says so and builds an app that can show `.caca` files but not compile
+  them.
 
 ```sh
 git clone https://github.com/squidutils/cacasoft
@@ -106,8 +98,10 @@ gh release create cacastudio-mac-v0.1.0 build/Caca-Studio-macOS-arm64.zip \
   --title "Caca Studio for macOS 0.1.0" --notes "..."
 ```
 
-The binary is built for the host architecture only, hence `arm64` in the
-asset name when built on Apple Silicon.
+The binary and the bundled compiler are built for the host architecture
+only, hence `arm64` in the asset name when built on Apple Silicon. Build on
+a machine with the .NET 10 SDK, or the release ships without the cacalang
+compiler. The bundled .NET runtime makes the zip about 33 MB.
 
 ## Xcode
 

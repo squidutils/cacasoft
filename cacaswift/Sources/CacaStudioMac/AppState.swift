@@ -220,7 +220,7 @@ final class AppState: ObservableObject {
 
         guard let samplesDir = CacalangCompiler.findSamplesDir() else {
             clearOutput()
-            appendOutput("cacalang samples not found — check out a sibling ../cacalang next to this repo.\n", .error)
+            appendOutput("cacalang samples not found — package the app with package-app.sh, or run it from a cacasoft checkout.\n", .error)
             return
         }
 

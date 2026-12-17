@@ -25,6 +25,34 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 cp "$BIN_PATH" "$APP/Contents/MacOS/CacaStudioMac"
 
+# cacalang support travels inside the bundle, so the app works on a machine
+# with no checkout and no .NET install: the samples behind Examples >
+# cacalang, and a self-contained build of the compiler's CLI. See
+# CacalangCompiler.findSamplesDir / findCli for the lookups.
+CACALANG="../cacalang"
+
+echo "── Bundling cacalang samples ──────────────────────"
+mkdir -p "$APP/Contents/Resources/cacalang-samples"
+cp "$CACALANG"/samples/*.caca "$APP/Contents/Resources/cacalang-samples/"
+
+if command -v dotnet >/dev/null 2>&1; then
+    case "$(uname -m)" in
+        arm64) RID="osx-arm64" ;;
+        *) RID="osx-x64" ;;
+    esac
+    echo "── Bundling the cacalang compiler ($RID) ──────────────────────"
+    # Self-contained but neither single-file nor trimmed: the compiler
+    # reads Assembly.Location and reflects over the runtime's own
+    # assemblies, and both of those options break that.
+    dotnet publish "$CACALANG/src/Caca.Cli" -c Release -r "$RID" --self-contained \
+        -p:DebugType=none --nologo -v quiet \
+        -o "$APP/Contents/Resources/cacalang-cli"
+else
+    echo "── dotnet not found: skipping the cacalang compiler ──────────────────────"
+    echo "   .caca files will not compile in this build. Install the .NET 10 SDK"
+    echo "   and rerun to include it."
+fi
+
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
