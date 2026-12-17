@@ -71,6 +71,22 @@ dotnet test CacaVM/source/Caca.VM.Tests/Caca.VM.Tests.csproj
 dotnet test cacalang/tests/Caca.Tests/Caca.Tests.csproj
 ```
 
+### Caca Studio on macOS
+
+The quickest way to try it is the prebuilt app on the
+[Releases](https://github.com/squidutils/cacasoft/releases) page (macOS 14+,
+Apple Silicon). To build it yourself you need Swift 5.10+ (Xcode 15.3+ or
+the Command Line Tools), plus the .NET 10 SDK for cacalang support:
+
+```sh
+cd cacaswift
+./package-app.sh
+open "build/Caca Studio.app"
+```
+
+[docs/CacaSwift.md](docs/CacaSwift.md) has the full instructions, including
+the one-off Gatekeeper step for a downloaded copy.
+
 ## Docker
 
 `compose.yaml` runs the compiler, the tests and the boot toolchain

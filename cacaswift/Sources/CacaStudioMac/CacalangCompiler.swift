@@ -30,7 +30,19 @@ enum CacalangCompiler {
     /// test suite already verifies against `--target cacavm`, reused here
     /// as Load Example entries rather than separately-maintained copies
     /// that could silently drift out of sync with the compiler.
+    ///
+    /// A packaged .app carries its own copy (package-app.sh copies them to
+    /// `Contents/Resources/cacalang-samples`), checked first: the checkout
+    /// walk below starts from `#filePath`, a path baked in at compile time
+    /// that only exists on the machine the app was built on.
     static func findSamplesDir() -> URL? {
+        if let bundled = Bundle.main.resourceURL?.appendingPathComponent("cacalang-samples") {
+            var isDirectory: ObjCBool = false
+            if FileManager.default.fileExists(atPath: bundled.path, isDirectory: &isDirectory), isDirectory.boolValue {
+                return bundled
+            }
+        }
+
         var dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         while dir.pathComponents.count > 1 {
             if dir.lastPathComponent == "cacaswift" {
@@ -45,13 +57,21 @@ enum CacalangCompiler {
         return nil
     }
 
-    /// Locates cacalang's built CLI assembly (named `caca.dll`, from the
-    /// `Caca.Cli` project). Checked lazily, once, since this only matters
-    /// the moment someone opens a `.caca` file.
+    /// Locates cacalang's CLI (from the `Caca.Cli` project). In order: the
+    /// `CACALANG_CLI` override; the self-contained `caca` executable a
+    /// packaged .app carries in `Contents/Resources/cacalang-cli` (see
+    /// package-app.sh), which needs no .NET install; then a sibling
+    /// checkout's built `caca.dll`, which is run through `dotnet`. See
+    /// compile() for how the two kinds are launched.
     static func findCli() -> URL? {
         if let overridePath = ProcessInfo.processInfo.environment["CACALANG_CLI"] {
             let url = URL(fileURLWithPath: overridePath)
             return FileManager.default.fileExists(atPath: url.path) ? url : nil
+        }
+
+        if let bundled = Bundle.main.resourceURL?.appendingPathComponent("cacalang-cli/caca"),
+           FileManager.default.isExecutableFile(atPath: bundled.path) {
+            return bundled
         }
 
         // Walk up from this source file to this package's root (cacaswift),
@@ -71,14 +91,17 @@ enum CacalangCompiler {
         return nil
     }
 
-    /// Compiles a `.caca` file to CIL via `dotnet <caca.dll> build --target
-    /// cacavm <path> -o <tempfile>`, mirroring BuildCacaVm in cacalang's own
-    /// Program.cs (writes the .cil text on success; diagnostics to stderr
-    /// with a non-zero exit otherwise).
+    /// Compiles a `.caca` file to CIL via `caca build --target cacavm <path>
+    /// -o <tempfile>`, mirroring BuildCacaVm in cacalang's own Program.cs
+    /// (writes the .cil text on success; diagnostics to stderr with a
+    /// non-zero exit otherwise). A `caca.dll` is run as `dotnet <caca.dll>`;
+    /// anything else is taken to be the native `caca` executable and run
+    /// directly.
     static func compile(_ sourcePath: URL) -> Result {
         guard let cli = findCli() else {
             return Result(cilSource: nil, diagnostics:
-                "cacalang CLI not found — set CACALANG_CLI to its caca.dll, " +
+                "cacalang CLI not found — package the app with package-app.sh (needs the .NET SDK), " +
+                "set CACALANG_CLI to a caca executable or caca.dll, " +
                 "or check out a sibling ../cacalang with `dotnet build src/Caca.Cli`.")
         }
 
@@ -91,8 +114,14 @@ enum CacalangCompiler {
         }
 
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-        process.arguments = ["dotnet", cli.path, "build", "--target", "cacavm", sourcePath.path, "-o", tempOutput.path]
+        let buildArguments = ["build", "--target", "cacavm", sourcePath.path, "-o", tempOutput.path]
+        if cli.pathExtension.lowercased() == "dll" {
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+            process.arguments = ["dotnet", cli.path] + buildArguments
+        } else {
+            process.executableURL = cli
+            process.arguments = buildArguments
+        }
         let stderrPipe = Pipe()
         process.standardError = stderrPipe
         process.standardOutput = Pipe()
@@ -101,7 +130,7 @@ enum CacalangCompiler {
             try process.run()
             process.waitUntilExit()
         } catch {
-            return Result(cilSource: nil, diagnostics: "Could not launch dotnet: \(error.localizedDescription)")
+            return Result(cilSource: nil, diagnostics: "Could not launch the cacalang CLI: \(error.localizedDescription)")
         }
 
         if process.terminationStatus == 0, let cil = try? String(contentsOf: tempOutput, encoding: .utf8) {
