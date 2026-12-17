@@ -9,6 +9,12 @@ For source code, build instructions, and repository layout, see the [README](htt
 
 ---
 
+## Start here
+
+| Page | Description |
+|------|-------------|
+| [Tutorial](Tutorial) | How a computer runs a program, for someone who has used the Little Man Computer: memory, registers, the instruction and stack pointers, the stack, subroutines, then cacalang and calling C# — every example runnable in Caca Studio |
+
 ## CacaVM / CIL documentation
 
 | Page | Description |
