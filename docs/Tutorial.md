@@ -168,8 +168,8 @@ and `C` work the same way.
 ```mermaid
 flowchart LR
     subgraph A["Register A (16 bits)"]
-        AH["AH<br/>high byte"]
-        AL["AL<br/>low byte"]
+        direction LR
+        AH["AH<br/>high byte"] ~~~ AL["AL<br/>low byte"]
     end
 ```
 
